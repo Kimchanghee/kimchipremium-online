@@ -3,6 +3,7 @@ import { readFile, readdir, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Resvg } from '@resvg/resvg-js';
+import { fontOptions, hasFonts } from './og-fonts.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = path.join(root, 'public', 'og');
@@ -26,7 +27,7 @@ function svg(kicker, title) {
   <rect width="1200" height="630" fill="#fbfbf8"/>
   <rect width="1200" height="150" fill="#0e3a2f"/><rect y="150" width="1200" height="8" fill="#0a2c23"/>
   <rect x="72" y="42" width="128" height="66" fill="none" stroke="#f1eee3" stroke-width="4"/>
-  <text x="136" y="88" text-anchor="middle" font-family="${MONO}" font-size="34" font-weight="700" fill="#f1eee3">₩⇄$</text>
+  <text x="136" y="88" text-anchor="middle" font-family="${MONO}" font-size="34" font-weight="700" fill="#f1eee3">₩·$</text>
   <text x="228" y="78" font-family="${KO}" font-size="38" font-weight="700" fill="#f1eee3">김프 전광판</text>
   <text x="228" y="114" font-family="${KO}" font-size="24" fill="#b9c8bf">업비트 ↔ 바이낸스 · 두 환율 기준</text>
   <text x="72" y="222" font-family="${KO}" font-size="28" font-weight="700" fill="#8a6418">${esc(kicker)}</text>
@@ -53,8 +54,13 @@ for (const f of await readdir(gdir)) {
   const kicker = /\nkicker:\s*"([^"]+)"/.exec(src)?.[1] ?? '가이드';
   if (h1) pages.push([`guide-${f.replace(/\.md$/, '')}`, kicker, h1]);
 }
+const font = fontOptions({ korean: true, defaultFontFamily: 'Malgun Gothic' });
+if (!hasFonts(font)) {
+  console.warn('og: no font files found; keeping the existing images');
+  process.exit(0);
+}
 for (const [slug, kicker, title] of pages) {
-  const png = new Resvg(svg(kicker, title), { fitTo: { mode: 'width', value: 1200 }, font: { loadSystemFonts: true, defaultFontFamily: 'Malgun Gothic' } }).render().asPng();
+  const png = new Resvg(svg(kicker, title), { fitTo: { mode: 'width', value: 1200 }, font }).render().asPng();
   await writeFile(path.join(outDir, `${slug}.png`), png);
 }
 console.log(`og: wrote ${pages.length} images`);
