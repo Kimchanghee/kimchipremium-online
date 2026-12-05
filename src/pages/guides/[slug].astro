@@ -1,6 +1,7 @@
 ---
 import { getCollection, render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
+import AdSlot from '../../components/AdSlot.astro';
 import { site } from '../../site.config';
 
 export async function getStaticPaths() {
@@ -27,7 +28,9 @@ const faq = d.faq.length
     <p class="doc__meta"><span>{d.kicker}</span> · 작성 <time datetime={d.published}>{d.published}</time> · 수정 <time datetime={d.updated}>{d.updated}</time> · 데이터 기준 {d.data_asof}</p>
     <h1>{d.h1}</h1>
     <p class="answer" id="answer">{d.answer}</p>
+    <AdSlot pos="top" />
     <div class="prose"><Content /></div>
+    <AdSlot pos="mid" />
     {d.faq.length > 0 && (
       <section>
         <h2>자주 묻는 질문</h2>
@@ -39,6 +42,7 @@ const faq = d.faq.length
       <ul>{d.sources.map((s) => <li><a href={s.url} rel="noopener">{s.title}</a></li>)}</ul>
       <p class="muted">이 글은 정보 제공용이며 투자·세무·법률 자문이 아닙니다. 현재 수치는 <a href="/">김프 시세판</a>, 계산식은 <a href="/methodology/">계산 방법</a>에서 확인하세요.</p>
     </section>
+    <AdSlot pos="end" />
     <nav aria-label="다른 가이드" class="list" style="margin-top:28px">
       <p>이전: <a href={`/guides/${prev.id}/`}>{prev.data.h1}</a></p>
       <p>다음: <a href={`/guides/${next.id}/`}>{next.data.h1}</a></p>

@@ -1,6 +1,7 @@
 ---
 import { getCollection } from 'astro:content';
 import Base from '../../layouts/Base.astro';
+import AdSlot from '../../components/AdSlot.astro';
 import { fitTitle, fitDesc } from '../../lib/text';
 const guides = (await getCollection('guides')).sort((a, b) => a.data.order - b.data.order);
 const title = fitTitle(['김치프리미엄 가이드: 개념·계산·역프·테더·법·세금 정리', '김치프리미엄 가이드: 개념, 계산, 역프, 테더, 법, 세금']);
@@ -16,5 +17,6 @@ const description = fitDesc([
       <li><a href={`/guides/${g.id}/`}>{g.data.h1}</a><p>{g.data.answer}</p></li>
     ))}
   </ul>
+  <AdSlot pos="list" />
   <p>숫자는 <a href="/">오늘의 김프 시세판</a>, 직접 계산은 <a href="/calculator/">김프 계산기</a>에서 할 수 있습니다.</p>
 </Base>

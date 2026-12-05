@@ -1,4 +1,5 @@
 ---
+import AdSlot from '../../components/AdSlot.astro';
 import Base from '../../layouts/Base.astro';
 import { site } from '../../site.config';
 import { coins, latest, avgFx, kst, seriesFor, history, type Coin } from '../../lib/data';
@@ -101,7 +102,7 @@ const dataset = {
   ) : (
     <p>이 사이트는 {history.since}부터 김프를 직접 수집하기 시작했고, 아직 {c.nameKo}의 기록은 {series.length}건뿐이라 추이를 그리지 않았습니다. 수집 이전 기간을 추정해 채우지 않습니다. 기록이 쌓이면 이 자리에 그래프가 표시됩니다.</p>
   )}
-  <div class="ad" aria-label="광고 영역"></div>
+  <AdSlot pos="mid" />
   <h2>다른 코인 김프</h2>
   <ul class="list">
     {others.map((o) => <li><a href={`/coins/${o.symbol.toLowerCase()}/`}>{o.nameKo}({o.symbol})</a> <span class={o.premiumFx >= 0 ? 'up' : 'down'}>{fmtPct(o.premiumFx)}</span></li>)}

@@ -148,3 +148,13 @@ h3 { font-size: 18.5px; margin: 26px 0 6px; font-weight: 700; }
   h2 { font-size: 21px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+
+/* theme-20261205 — "night board": graphite band, off-white sheet, brass accent.
+   The exchange-board metaphor stays; the green now belongs to the real-estate form site only. */
+:root {
+  --paper: #f7f7f4; --ink: #14171a; --muted: #4a5158; --hair: #d6d8d6; --rule: #1b1f22;
+  --band: #16191c; --band-2: #0b0d0e; --band-ink: #f3efe4; --band-dim: #b9b3a6;
+  --up: #c0142f; --down: #1b4fa8; --brass: #b08a3e;
+}
+.menu a[aria-current="page"] { border-bottom-color: var(--brass); }
+.mark__glyph { border-color: var(--brass); }

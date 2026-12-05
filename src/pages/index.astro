@@ -1,4 +1,5 @@
 ---
+import AdSlot from '../components/AdSlot.astro';
 import Base from '../layouts/Base.astro';
 import Board from '../components/Board.astro';
 import LiveStatus from '../components/LiveStatus.astro';
@@ -79,6 +80,6 @@ const dataset = {
       <p>원하는 가격과 환율을 직접 넣어 김프를 계산하거나, 목표 김프에 해당하는 원화 가격을 거꾸로 구할 수 있습니다. <a href="/calculator/">김프 계산기 열기</a></p>
     </aside>
   </div>
-  <div class="ad" aria-label="광고 영역"></div>
+  <AdSlot pos="mid" />
   <p class="note">이 표는 투자나 차익거래 권유가 아닙니다. 해외 거래소 이용과 해외 송금에는 외국환거래법·특정금융정보법상 제약이 있습니다. <a href="/guides/overseas-exchange-legal/">해외 거래소 이용 시 법적 유의사항</a>과 <a href="/disclaimer/">면책 고지</a>를 확인하세요.</p>
 </Base>
