@@ -1,4 +1,6 @@
 {
+  "workers_dev": false,
+  "preview_urls": false,
   // Static assets are served free by the assets layer. The Worker runs ONLY for /api/* (premium proxy:
   // Upbit has no CORS). It caches responses >=30 s with the Cache API and degrades to 503 JSON.
   "name": "kimchipremium-online-v2",
