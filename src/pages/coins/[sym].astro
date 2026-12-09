@@ -5,6 +5,8 @@ import { site } from '../../site.config';
 import { coins, latest, avgFx, kst, seriesFor, history, type Coin } from '../../lib/data';
 import { fmtPct, fmtKrw, fmtUsd, overseasKrw, tickPct } from '../../lib/calc.mjs';
 import { fitTitle, fitDesc } from '../../lib/text';
+import PremiumChart from '../../components/PremiumChart.astro';
+import ExchangeHub from '../../components/ExchangeHub.astro';
 
 export function getStaticPaths() {
   return coins.map((c) => ({ params: { sym: c.symbol.toLowerCase() }, props: { c } }));
@@ -65,6 +67,7 @@ const dataset = {
     {kst(latest.asOf)} 수집 기준 {name}은 업비트에서 {fmtKrw(c.upbitKrw)}, 바이낸스에서 {fmtUsd(c.binanceUsdt)}(USDT)에 거래돼
     김치프리미엄이 ECB 기준환율 대비 <strong class={c.premiumFx >= 0 ? 'up' : 'down'}>{pf}</strong>, 업비트 테더 가격 대비 <strong class={c.premiumUsdt >= 0 ? 'up' : 'down'}>{pu}</strong>입니다.
   </p>
+  <p class="coinfav"><button type="button" class="favbtn" data-coinfav={c.symbol} aria-pressed="false" hidden>☆ 시세판 즐겨찾기에 추가</button></p>
   <div class="pair" role="group" aria-label="두 시장 가격 비교">
     <div><p class="lbl">업비트 원화</p><p class="val">{fmtKrw(c.upbitKrw)}</p><p class="muted">{kst(c.upbitTradeTime)} 체결 · 24시간 {fmtPct(c.upbitChange24h)}</p></div>
     <div class="mid"><p class="lbl">김프(기준환율)</p><p class={`val ${c.premiumFx >= 0 ? 'up' : 'down'}`}>{pf}</p><p class="muted">USDT 기준 {pu}</p></div>
@@ -93,6 +96,8 @@ const dataset = {
     업비트 거래대금은 바이낸스 이 마켓의 {volRatio >= 1 ? `${volRatio.toFixed(1)}배` : `${(volRatio * 100).toFixed(0)}%`} 수준입니다. 거래대금이 작은 쪽 가격은 소수의 주문에도 크게 움직일 수 있습니다.
   </p>
 
+  <PremiumChart sym={c.symbol} name={c.nameKo} />
+  <ExchangeHub mode="coin" sym={c.symbol} name={c.nameKo} />
   <h2>{c.nameKo} 김프는 그동안 어떻게 움직였나요?</h2>
   {series.length >= 2 ? (
     <>
@@ -107,5 +112,18 @@ const dataset = {
   <ul class="list">
     {others.map((o) => <li><a href={`/coins/${o.symbol.toLowerCase()}/`}>{o.nameKo}({o.symbol})</a> <span class={o.premiumFx >= 0 ? 'up' : 'down'}>{fmtPct(o.premiumFx)}</span></li>)}
   </ul>
+  <p>업비트·빗썸 상장·유의종목·입출금 중단 공지는 <a href="/notices/">거래소 공지 모음</a>에서 한 번에 볼 수 있습니다.</p>
   <p>전체 표는 <a href="/">김프 시세판</a>, 직접 계산은 <a href="/calculator/">김프 계산기</a>에서 할 수 있습니다. 데이터 출처: 업비트 Open API, {latest.binance.source}, Frankfurter(ECB {fx.usdKrwDate}). 투자·차익거래 권유가 아닙니다.</p>
 </Base>
+<script>
+  import { getFavs, toggleFav } from '../../lib/fav';
+  const b = document.querySelector<HTMLButtonElement>('[data-coinfav]');
+  if (b) {
+    const sym = b.dataset.coinfav!;
+    const paint = () => { const on = getFavs().includes(sym); b.setAttribute('aria-pressed', String(on)); b.textContent = on ? '★ 즐겨찾기됨 (시세판 맨 위에 고정)' : '☆ 시세판 즐겨찾기에 추가'; };
+    b.addEventListener('click', () => { const on = toggleFav(sym); (window as any).kpTrack?.('favorite', { coin: sym, on }); });
+    document.addEventListener('kp:fav', paint);
+    b.hidden = false;
+    paint();
+  }
+</script>

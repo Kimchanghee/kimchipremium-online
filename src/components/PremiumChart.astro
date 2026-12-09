@@ -1,0 +1,95 @@
+---
+// Premium history chart (24h / 7d / 30d). Data comes from /api/history at view time (candle closes from Upbit,
+// Gate.io and ECB rates). The section stays hidden unless real data arrives: nothing is drawn from guesses.
+interface Props { sym: string; name: string; tether?: boolean }
+const { sym, name, tether = false } = Astro.props;
+---
+<section class="pchart" data-pchart data-sym={sym} data-tether={tether ? '1' : '0'} hidden>
+  <h2>{tether ? '테더 김프는 최근 어떻게 움직였나요?' : `${name} 김프 차트: 최근 24시간·7일·30일`}</h2>
+  <div class="seg" role="group" aria-label="기간 선택">
+    <button type="button" data-range="24h" aria-pressed="true">24시간</button>
+    <button type="button" data-range="7d" aria-pressed="false">7일</button>
+    <button type="button" data-range="30d" aria-pressed="false">30일</button>
+  </div>
+  <figure>
+    <svg class="spark" viewBox="0 0 640 220" role="img" data-svg aria-label={`${name} 김프 기간 차트`}></svg>
+    <figcaption class="pchart__cap" data-cap></figcaption>
+  </figure>
+  <ul class="pchart__legend" aria-hidden="true">
+    {tether ? <li><i class="lg-up"></i>테더 김프(업비트 USDT ÷ ECB 기준환율 − 1)</li> : <><li><i class="lg-up"></i>김프(기준환율)</li><li><i class="lg-usdt"></i>김프(업비트 USDT)</li></>}
+  </ul>
+</section>
+<script>
+  import { fmtPct } from '../lib/calc.mjs';
+  for (const root of document.querySelectorAll<HTMLElement>('[data-pchart]')) {
+    const sym = root.dataset.sym!;
+    const tether = root.dataset.tether === '1';
+    const svg = root.querySelector<SVGSVGElement>('[data-svg]')!;
+    const cap = root.querySelector<HTMLElement>('[data-cap]')!;
+    const cache = new Map<string, any>();
+    let current = '24h';
+    const W = 640, H = 220, L = 58, R = 12, T = 16, B = 30;
+    const kstLabel = (sec: number, range: string) => {
+      const d = new Date(sec * 1000 + 9 * 3600e3).toISOString();
+      return range === '24h' ? d.slice(11, 16) : d.slice(5, 10).replace('-', '/');
+    };
+    function draw(d: any, range: string) {
+      const pts = d.points as any[];
+      const a = pts.map((p) => (tether ? p.tether : p.fx)).filter((v: any) => typeof v === 'number');
+      const b = tether ? [] : pts.map((p) => p.usdt).filter((v: any) => typeof v === 'number');
+      const all = [...a, ...b, 0];
+      let lo = Math.min(...all), hi = Math.max(...all);
+      const pad = (hi - lo) * 0.08 || 0.5; lo -= pad; hi += pad;
+      const t0 = pts[0].t, t1 = pts.at(-1).t;
+      const x = (t: number) => L + ((t - t0) / (t1 - t0 || 1)) * (W - L - R);
+      const y = (v: number) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+      const path = (key: string) => {
+        let s = '', on = false;
+        for (const p of pts) { const v = p[key]; if (typeof v !== 'number') { on = false; continue; } s += `${on ? 'L' : 'M'}${x(p.t).toFixed(1)},${y(v).toFixed(1)}`; on = true; }
+        return s;
+      };
+      const ticks = [hi - pad, (hi + lo) / 2, lo + pad];
+      let g = '';
+      for (const v of ticks) g += `<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="#d6d8d6"/><text x="${L - 6}" y="${(y(v) + 4).toFixed(1)}" font-size="13" text-anchor="end" fill="#4a5158">${fmtPct(v, 1)}</text>`;
+      g += `<line x1="${L}" x2="${W - R}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}" stroke="#1b1f22" stroke-width="1.2"/>`;
+      const mid = pts[Math.floor(pts.length / 2)].t;
+      for (const [t, anchor] of [[t0, 'start'], [mid, 'middle'], [t1, 'end']] as [number, string][]) g += `<text x="${x(t).toFixed(1)}" y="${H - 8}" font-size="13" text-anchor="${anchor}" fill="#4a5158">${kstLabel(t, range)}</text>`;
+      if (!tether && b.length) g += `<path d="${path('usdt')}" fill="none" stroke="#6b7177" stroke-width="1.8" stroke-dasharray="5 4"/>`;
+      g += `<path d="${path(tether ? 'tether' : 'fx')}" fill="none" stroke="#c0142f" stroke-width="2.4"/>`;
+      svg.innerHTML = g;
+      const last = a.at(-1) as number;
+      const first = a[0];
+      const lbl = { '24h': '최근 24시간', '7d': '최근 7일', '30d': '최근 30일' }[range];
+      cap.textContent = `${lbl}(${d.candle} 봉 종가 ${pts.length}개, KST). ${tether ? '테더 김프' : '기준환율 김프'} 최고 ${fmtPct(Math.max(...a))} · 최저 ${fmtPct(Math.min(...a))} · 마지막 ${fmtPct(last)}(시작 대비 ${fmtPct(last - first)}p). 출처: ${d.sources.join(', ')}. ${new Date(d.asOf).toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul', hour12: false })} 조회. 봉 종가로 계산해 위 표의 실시간 값과 조금 다를 수 있습니다.`;
+      svg.setAttribute('aria-label', cap.textContent);
+    }
+    async function load(range: string) {
+      for (const btn of root.querySelectorAll<HTMLButtonElement>('[data-range]')) btn.setAttribute('aria-pressed', String(btn.dataset.range === range));
+      try {
+        let d = cache.get(range);
+        if (!d) {
+          const r = await fetch(`/api/history?sym=${sym}&range=${range}`, { headers: { accept: 'application/json' } });
+          if (!r.ok) throw new Error(String(r.status));
+          d = await r.json();
+          if (!Array.isArray(d.points) || d.points.length < 2) throw new Error('empty');
+          const has = d.points.some((p: any) => typeof (tether ? p.tether : p.fx) === 'number');
+          if (!has) throw new Error('no fx');
+          cache.set(range, d);
+        }
+        draw(d, range);
+        current = range;
+        root.hidden = false;
+        return true;
+      } catch {
+        for (const btn of root.querySelectorAll<HTMLButtonElement>('[data-range]')) btn.setAttribute('aria-pressed', String(btn.dataset.range === current));
+        return false;
+      }
+    }
+    for (const btn of root.querySelectorAll<HTMLButtonElement>('[data-range]')) btn.addEventListener('click', async () => {
+      const ok = await load(btn.dataset.range!);
+      if (!ok) cap.textContent = '이 기간의 시세를 불러오지 못했습니다. 다른 기간을 선택해 보세요.';
+      (window as any).kpTrack?.('tool_used', { tool: 'premium_chart', range: btn.dataset.range });
+    });
+    load('24h');
+  }
+</script>

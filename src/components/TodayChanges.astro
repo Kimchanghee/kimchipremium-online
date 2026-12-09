@@ -1,0 +1,44 @@
+---
+// "오늘 바뀐 것": compares the newest collected snapshot with the recorded reading about a day earlier
+// (history.json). Renders nothing when no recorded reading sits 18-30 hours before the snapshot.
+import { latest, coins, history, kst } from '../lib/data';
+import { fmtPct, mean } from '../lib/calc.mjs';
+const now = Date.parse(latest.asOf);
+const prev = history.readings
+  .map((r) => ({ r, gap: (now - Date.parse(r.t)) / 3600e3 }))
+  .filter((x) => x.gap >= 18 && x.gap <= 30)
+  .sort((a, b) => Math.abs(a.gap - 24) - Math.abs(b.gap - 24))[0]?.r;
+let items: { label: string; from: string; to: string; delta: number; unit: string; href?: string }[] = [];
+if (prev) {
+  const pAvg = mean(coins.map((c) => prev.p[c.symbol]).filter((v) => typeof v === 'number')) as number | null;
+  const cAvg = mean(coins.filter((c) => typeof prev.p[c.symbol] === 'number').map((c) => c.premiumFx)) as number | null;
+  if (pAvg != null && cAvg != null) items.push({ label: '평균 김프(기준환율)', from: fmtPct(pAvg), to: fmtPct(cAvg), delta: cAvg - pAvg, unit: '%p' });
+  if (prev.usdt > 0 && prev.fx > 0) {
+    const tp0 = (prev.usdt / prev.fx - 1) * 100;
+    items.push({ label: '테더 김프', from: fmtPct(tp0), to: fmtPct(latest.fx.tetherPremium), delta: latest.fx.tetherPremium - tp0, unit: '%p', href: '/tether-premium/' });
+  }
+  if (prev.fx > 0) items.push({ label: '원/달러 기준환율', from: prev.fx.toLocaleString('ko-KR'), to: latest.fx.usdKrw.toLocaleString('ko-KR'), delta: latest.fx.usdKrw - prev.fx, unit: '원' });
+  const movers = coins
+    .filter((c) => typeof prev.p[c.symbol] === 'number')
+    .map((c) => ({ c, d: c.premiumFx - prev.p[c.symbol] }))
+    .sort((a, b) => Math.abs(b.d) - Math.abs(a.d))
+    .slice(0, 3);
+  for (const m of movers) items.push({ label: `${m.c.nameKo} 김프`, from: fmtPct(prev.p[m.c.symbol]), to: fmtPct(m.c.premiumFx), delta: m.d, unit: '%p', href: `/coins/${m.c.symbol.toLowerCase()}/` });
+}
+const sgn = (d: number, unit: string) => `${d > 0 ? '+' : d < 0 ? '−' : ''}${unit === '원' ? Math.abs(d).toFixed(2) : Math.abs(d).toFixed(2)}${unit}`;
+---
+{prev && items.length > 0 && (
+  <section class="today" aria-labelledby="today-h">
+    <h2 id="today-h">오늘 바뀐 것</h2>
+    <p class="today__meta">{kst(prev.t)} 수집값 → {kst(latest.asOf)} 수집값 비교 · 이 사이트가 직접 기록한 두 시점만 비교합니다.</p>
+    <ul class="today__list">
+      {items.map((it) => (
+        <li>
+          <span class="today__lbl">{it.href ? <a href={it.href}>{it.label}</a> : it.label}</span>
+          <span class="today__val">{it.from} → <strong>{it.to}</strong></span>
+          <span class={`today__d ${it.delta > 0 ? 'up' : it.delta < 0 ? 'down' : 'flat'}`}>{sgn(it.delta, it.unit)}</span>
+        </li>
+      ))}
+    </ul>
+  </section>
+)}

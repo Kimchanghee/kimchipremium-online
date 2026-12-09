@@ -3,6 +3,9 @@ import AdSlot from '../components/AdSlot.astro';
 import Base from '../layouts/Base.astro';
 import Board from '../components/Board.astro';
 import LiveStatus from '../components/LiveStatus.astro';
+import TodayChanges from '../components/TodayChanges.astro';
+import ExchangeHub from '../components/ExchangeHub.astro';
+import PremiumChart from '../components/PremiumChart.astro';
 import { getCollection } from 'astro:content';
 import { site } from '../site.config';
 import { latest, coins, avgFx, avgUsdt, medFx, btc, kst } from '../lib/data';
@@ -43,8 +46,11 @@ const dataset = {
     <div><dt>테더 프리미엄</dt><dd class={fx.tetherPremium >= 0 ? 'up' : 'down'}>{fmtPct(fx.tetherPremium)}</dd><small>USDT 원화가 ÷ 기준환율 − 1</small></div>
     <div><dt>김프 중앙값(기준환율)</dt><dd class={medFx >= 0 ? 'up' : 'down'}>{fmtPct(medFx)}</dd><small>{coins.length}개 코인 · 평균 {fmtPct(avgFx)}</small></div>
   </dl>
+  <TodayChanges />
   <LiveStatus />
   <Board />
+  <ExchangeHub mode="home" />
+  <PremiumChart sym="BTC" name="비트코인" />
 
   <div class="twocol">
     <section>

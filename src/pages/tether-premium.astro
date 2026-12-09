@@ -4,6 +4,7 @@ import { latest, history, kst } from '../lib/data';
 import { fmtPct } from '../lib/calc.mjs';
 import { fitTitle, fitDesc } from '../lib/text';
 import { SOURCES, cls, datasetLd } from '../lib/qpage';
+import PremiumChart from '../components/PremiumChart.astro';
 const fx = latest.fx;
 // Recorded readings only: tether premium = 업비트 USDT 원화가 ÷ 기준환율 − 1 (same formula as the home page).
 const recent = history.readings.filter((r) => typeof r.usdt === 'number' && typeof r.fx === 'number' && r.fx > 0).slice(-12).reverse().map((r) => ({ t: r.t, fx: r.fx, usdt: r.usdt, tp: (r.usdt / r.fx - 1) * 100 }));
@@ -24,6 +25,7 @@ const ld = [datasetLd('테더 프리미엄(업비트 USDT 대비 기준환율)',
     <div><dt>원/달러 기준환율</dt><dd>{fx.usdKrw.toLocaleString('ko-KR', { minimumFractionDigits: 2 })}</dd><small>ECB 고시 {fx.usdKrwDate} · Frankfurter</small></div>
     <div><dt>테더 프리미엄</dt><dd class={cls(fx.tetherPremium)}>{fmtPct(fx.tetherPremium)}</dd><small>USDT 원화가 ÷ 기준환율 − 1</small></div>
   </dl>
+  <PremiumChart sym="USDT" name="테더" tether />
   <h2>최근 수집 기록에서 테더 김프는 얼마였나요?</h2>
   <table class="board">
     <caption>최근 {recent.length}회 수집 기록 · 수집된 값만 표시(보간·추정 없음)</caption>

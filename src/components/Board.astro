@@ -8,6 +8,16 @@ const scale = Math.max(3, ...coins.map((c) => Math.abs(c.premiumFx)));
 const cls = (p: number | null) => (p == null ? 'flat' : p > 0.005 ? 'up' : p < -0.005 ? 'down' : 'flat');
 const barW = (p: number) => Math.min(50, (Math.abs(p) / scale) * 50).toFixed(2) + '%';
 ---
+<div class="boardbar" data-boardbar hidden>
+  <span class="boardbar__lbl" id="sortlbl">정렬</span>
+  <div class="seg" role="group" aria-labelledby="sortlbl">
+    <button type="button" data-sort="vol" aria-pressed="true">거래대금</button>
+    <button type="button" data-sort="hi" aria-pressed="false">김프 높은 순</button>
+    <button type="button" data-sort="lo" aria-pressed="false">김프 낮은 순</button>
+  </div>
+  <button type="button" class="favonly" data-favonly aria-pressed="false">★ 즐겨찾기만</button>
+  <span class="boardbar__hint" data-favhint>☆를 누르면 그 코인이 표 맨 위에 고정됩니다(이 브라우저에만 저장).</span>
+</div>
 <table class="board" data-board data-scale={scale}>
   <caption>{caption ?? `업비트 원화 거래대금 순 · ${kst(latest.asOf)} 수집 · 빨강은 국내가 더 비쌈(김프), 파랑은 더 쌈(역프)`}</caption>
   <thead>
@@ -23,8 +33,8 @@ const barW = (p: number) => Math.min(50, (Math.abs(p) / scale) * 50).toFixed(2) 
   </thead>
   <tbody>
     {rows.map((c) => (
-      <tr data-sym={c.symbol}>
-        <th scope="row"><a href={`/coins/${c.symbol.toLowerCase()}/`}>{c.nameKo}</a><span class="sym">{c.symbol}</span></th>
+      <tr data-sym={c.symbol} data-vol={c.upbitVolumeKrw24h} data-pfx={c.premiumFx}>
+        <th scope="row"><button type="button" class="fav" data-fav={c.symbol} aria-pressed="false" aria-label={`${c.nameKo} 즐겨찾기`} hidden>☆</button><a href={`/coins/${c.symbol.toLowerCase()}/`}>{c.nameKo}</a><span class="sym">{c.symbol}</span></th>
         <td data-k="krw">{fmtKrw(c.upbitKrw)}</td>
         <td class="hide-m" data-k="usdt">{fmtUsd(c.binanceUsdt)}</td>
         <td class="hide-m" data-k="ov">{fmtKrw(overseasKrw(c.binanceUsdt, latest.fx.usdKrw))}</td>
@@ -46,3 +56,47 @@ const barW = (p: number) => Math.min(50, (Math.abs(p) / scale) * 50).toFixed(2) 
     </tfoot>
   )}
 </table>
+<script>
+  import { getFavs, toggleFav, getSort, setSort } from '../lib/fav';
+  const board = document.querySelector<HTMLTableElement>('[data-board]');
+  const bar = document.querySelector<HTMLElement>('[data-boardbar]');
+  const body = board?.tBodies[0];
+  if (board && bar && body) {
+    let favOnly = false;
+    const rows = () => [...body.rows] as HTMLTableRowElement[];
+    function render() {
+      const favs = getFavs();
+      const sort = getSort();
+      const key = (r: HTMLTableRowElement) => sort === 'vol' ? -Number(r.dataset.vol || 0) : sort === 'hi' ? -Number(r.dataset.pfx || 0) : Number(r.dataset.pfx || 0);
+      const list = rows().sort((a, b) => {
+        const fa = favs.includes(a.dataset.sym!) ? 0 : 1, fb = favs.includes(b.dataset.sym!) ? 0 : 1;
+        return fa - fb || key(a) - key(b);
+      });
+      for (const r of list) {
+        const on = favs.includes(r.dataset.sym!);
+        r.classList.toggle('is-fav', on);
+        r.hidden = favOnly && favs.length > 0 && !on;
+        const b = r.querySelector<HTMLButtonElement>('[data-fav]');
+        if (b) { b.textContent = on ? '★' : '☆'; b.setAttribute('aria-pressed', String(on)); }
+        body!.appendChild(r);
+      }
+      const last = list.filter((r) => favs.includes(r.dataset.sym!)).at(-1);
+      for (const r of list) r.classList.toggle('fav-last', r === last && !favOnly);
+      for (const b of bar!.querySelectorAll<HTMLButtonElement>('[data-sort]')) b.setAttribute('aria-pressed', String(b.dataset.sort === sort));
+      const fo = bar!.querySelector<HTMLButtonElement>('[data-favonly]');
+      if (fo) { fo.setAttribute('aria-pressed', String(favOnly)); fo.disabled = favs.length === 0; }
+      const hint = bar!.querySelector<HTMLElement>('[data-favhint]');
+      if (hint) hint.textContent = favs.length ? `즐겨찾기 ${favs.length}개가 맨 위에 고정돼 있습니다(이 브라우저에만 저장).` : '☆를 누르면 그 코인이 표 맨 위에 고정됩니다(이 브라우저에만 저장).';
+    }
+    for (const b of board.querySelectorAll<HTMLButtonElement>('[data-fav]')) {
+      b.hidden = false;
+      b.addEventListener('click', () => { const on = toggleFav(b.dataset.fav!); (window as any).kpTrack?.('favorite', { coin: b.dataset.fav, on }); });
+    }
+    for (const b of bar.querySelectorAll<HTMLButtonElement>('[data-sort]')) b.addEventListener('click', () => { setSort(b.dataset.sort!); render(); });
+    bar.querySelector<HTMLButtonElement>('[data-favonly]')?.addEventListener('click', () => { favOnly = !favOnly; render(); });
+    document.addEventListener('kp:fav', render);
+    document.addEventListener('kp:live', render);
+    bar.hidden = false;
+    render();
+  }
+</script>

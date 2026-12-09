@@ -228,11 +228,190 @@ async function build() {
   };
 }
 
+/* ---------------- history (2026-12-09) ----------------
+   GET /api/history?sym=BTC&range=24h|7d|30d
+   Premium series computed from candle closes: Upbit KRW candles (KRW leg), Gate.io USDT candles (USD leg),
+   Upbit KRW-USDT candles (USDT basis) and Frankfurter ECB daily rates (FX basis, last fixing on or before the candle).
+   sym=USDT returns the tether premium (Upbit KRW-USDT ÷ ECB rate − 1). Nothing is interpolated: a point exists
+   only when every leg has a candle with the same start time. */
+const RANGES = {
+  '24h': { upbit: 'minutes/60', gate: '1h', count: 24, ttl: 300 },
+  '7d': { upbit: 'minutes/240', gate: '4h', count: 42, ttl: 900 },
+  '30d': { upbit: 'days', gate: '1d', count: 30, ttl: 1800 },
+};
+const utcSec = (s) => Math.round(Date.parse(String(s).replace(/Z?$/, 'Z')) / 1000);
+
+async function upbitCandles(market, r) {
+  const rows = await getJson(`https://api.upbit.com/v1/candles/${r.upbit}?market=${market}&count=${r.count}`, r.ttl);
+  const m = new Map();
+  for (const c of rows || []) { const p = num(c.trade_price); if (p) m.set(utcSec(c.candle_date_time_utc), p); }
+  if (!m.size) throw new Error('upbit candles empty ' + market);
+  return m;
+}
+async function gateCandles(sym, r) {
+  const rows = await getJson(`https://api.gateio.ws/api/v4/spot/candlesticks?currency_pair=${sym}_USDT&interval=${r.gate}&limit=${r.count}`, r.ttl, 5000);
+  const m = new Map();
+  for (const c of rows || []) { const p = num(c?.[2]); if (p) m.set(Number(c[0]), p); }
+  if (!m.size) throw new Error('gate candles empty ' + sym);
+  return m;
+}
+async function fxSeries(days) {
+  const from = new Date(Date.now() - (days + 7) * 86400e3).toISOString().slice(0, 10);
+  const d = await getJson(`https://api.frankfurter.dev/v1/${from}..?base=USD&symbols=KRW`, 3600, 7000);
+  const list = Object.entries(d?.rates || {}).map(([day, v]) => [day, num(v?.KRW)]).filter((x) => x[1]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  if (!list.length) throw new Error('frankfurter series empty');
+  return list;
+}
+// ECB fixes ~16:00 CET; use the latest fixing dated strictly before the candle's UTC day, or that day after 15:00 UTC.
+function fxAt(list, sec) {
+  const t = new Date(sec * 1000);
+  const day = t.toISOString().slice(0, 10);
+  let best = null;
+  for (const [d, v] of list) {
+    if (d < day || (d === day && t.getUTCHours() >= 15)) best = { date: d, rate: v };
+    else break;
+  }
+  return best;
+}
+
+async function buildHistory(sym, rangeKey) {
+  const r = RANGES[rangeKey];
+  const days = rangeKey === '30d' ? 31 : rangeKey === '7d' ? 8 : 2;
+  const isUsdt = sym === 'USDT';
+  const [krw, usd, usdt, fx] = await Promise.all([
+    isUsdt ? null : upbitCandles('KRW-' + sym, r),
+    isUsdt ? null : gateCandles(sym, r),
+    upbitCandles('KRW-USDT', r),
+    fxSeries(days).catch(() => null),
+  ]);
+  const times = [...(isUsdt ? usdt : krw).keys()].sort((a, b) => a - b);
+  const points = [];
+  for (const t of times) {
+    const fxv = fx ? fxAt(fx, t) : null;
+    if (isUsdt) {
+      const u = usdt.get(t);
+      if (!u || !fxv) continue;
+      points.push({ t, tether: (u / fxv.rate - 1) * 100, usdtKrw: u, usdKrw: fxv.rate });
+      continue;
+    }
+    const k = krw.get(t), g = usd.get(t), u = usdt.get(t);
+    if (!k || !g) continue;
+    points.push({
+      t,
+      fx: fxv ? premiumPct(k, g, fxv.rate) : null,
+      usdt: u ? premiumPct(k, g, u) : null,
+      krw: k, usd: g,
+    });
+  }
+  if (points.length < 2) throw new Error('not enough aligned candles');
+  return {
+    sym, range: rangeKey, asOf: new Date().toISOString(), points,
+    candle: { '24h': '1시간', '7d': '4시간', '30d': '1일' }[rangeKey],
+    sources: isUsdt
+      ? ['Upbit KRW-USDT candles', 'Frankfurter (ECB reference rate)']
+      : ['Upbit KRW candles', 'Gate.io spot USDT candles', 'Upbit KRW-USDT candles', 'Frankfurter (ECB reference rate)'],
+    fxMissing: !fx,
+  };
+}
+
+/* ---------------- exchange notices (2026-12-09) ----------------
+   GET /api/exchange -> Upbit notices (거래·입출금·디지털 자산), Upbit KRW-market warning/caution flags,
+   Bithumb KRW-market warning flags and virtual-asset alerts, Bithumb deposit/withdrawal status for the board coins.
+   Each block carries its own source URL and fetch time; a failed block is returned as { ok:false } and the page
+   renders nothing for it. Nothing is rewritten: titles are passed through as published. */
+const NOTICE_CATS = new Set(['거래', '입출금', '디지털 자산']);
+async function upbitNotices() {
+  const d = await getJson('https://api-manager.upbit.com/api/v1/announcements?os=web&page=1&per_page=30&category=all', 120, 5000);
+  const list = (d?.data?.notices || [])
+    .filter((n) => NOTICE_CATS.has(n.category))
+    .map((n) => ({ id: n.id, title: String(n.title || '').slice(0, 200), category: n.category, at: n.listed_at || n.first_listed_at, url: `https://www.upbit.com/service_center/notice?id=${Number(n.id)}` }))
+    .slice(0, 25);
+  if (!list.length) throw new Error('upbit notices empty');
+  return list;
+}
+async function upbitWarnings() {
+  const rows = await getJson('https://api.upbit.com/v1/market/all?isDetails=true', 300);
+  const out = [];
+  for (const m of rows || []) {
+    if (!String(m.market).startsWith('KRW-')) continue;
+    const ev = m.market_event || {};
+    const cautions = Object.entries(ev.caution || {}).filter(([, v]) => v === true).map(([k]) => k);
+    if (ev.warning === true || cautions.length) out.push({ market: m.market, name: m.korean_name, warning: ev.warning === true, cautions });
+  }
+  if (!rows?.length) throw new Error('upbit markets empty');
+  return out;
+}
+async function bithumbWarnings() {
+  const [all, alerts] = await Promise.all([
+    getJson('https://api.bithumb.com/v1/market/all?isDetails=true', 300),
+    getJson('https://api.bithumb.com/v1/market/virtual_asset_warning', 300).catch(() => null),
+  ]);
+  const names = new Map((all || []).map((m) => [m.market, m.korean_name]));
+  const byMarket = new Map();
+  for (const m of all || []) if (String(m.market).startsWith('KRW-') && m.market_warning === 'CAUTION') byMarket.set(m.market, { market: m.market, name: m.korean_name, warning: true, alerts: [] });
+  for (const a of alerts || []) {
+    if (!String(a.market).startsWith('KRW-')) continue;
+    const row = byMarket.get(a.market) || { market: a.market, name: names.get(a.market) || a.market.slice(4), warning: false, alerts: [] };
+    row.alerts.push({ type: a.warning_type, step: a.warning_step, until: a.end_date || null });
+    byMarket.set(a.market, row);
+  }
+  if (!all?.length) throw new Error('bithumb markets empty');
+  return { list: [...byMarket.values()], alertsOk: alerts != null };
+}
+async function bithumbWallet() {
+  const d = await getJson('https://api.bithumb.com/public/assetsstatus/ALL', 300);
+  const data = d?.data || {};
+  const out = {};
+  for (const c of [...COINS, 'USDT']) {
+    const s = data[c];
+    if (s) out[c] = { deposit: Number(s.deposit_status) === 1, withdrawal: Number(s.withdrawal_status) === 1 };
+  }
+  if (!Object.keys(out).length) throw new Error('bithumb wallet empty');
+  return out;
+}
+async function block(fn, source, url) {
+  const fetchedAt = new Date().toISOString();
+  try { return { ok: true, source, url, fetchedAt, data: await fn() }; }
+  catch (e) { return { ok: false, source, url, fetchedAt, error: String(e && e.message ? e.message : e).slice(0, 80) }; }
+}
+async function buildExchange() {
+  const [notices, upWarn, btWarn, btWallet] = await Promise.all([
+    block(upbitNotices, '업비트 공지사항', 'https://www.upbit.com/service_center/notice'),
+    block(upbitWarnings, '업비트 Open API 마켓 코드 조회(isDetails)', 'https://docs.upbit.com/'),
+    block(bithumbWarnings, '빗썸 Public API 마켓 코드·경보 조회', 'https://apidocs.bithumb.com/'),
+    block(bithumbWallet, '빗썸 Public API 입출금 현황', 'https://apidocs.bithumb.com/'),
+  ]);
+  return { asOf: new Date().toISOString(), upbitNotices: notices, upbitWarnings: upWarn, bithumbWarnings: btWarn, bithumbWallet: btWallet };
+}
+
+async function cached(ctx, key, ttl, make) {
+  const cache = caches.default;
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const res = json(await make(), 200, ttl);
+  ctx.waitUntil(cache.put(key, res.clone()));
+  return res;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (url.pathname !== '/api/premium' && url.pathname !== '/api/premium/') return json({ error: 'not_found' }, 404, 60);
+    const p = url.pathname.replace(/\/$/, '');
     if (request.method !== 'GET') return json({ error: 'method_not_allowed' }, 405, 0);
+    if (p === '/api/history') {
+      const sym = String(url.searchParams.get('sym') || '').toUpperCase();
+      const range = String(url.searchParams.get('range') || '24h');
+      if (!(COINS.includes(sym) || sym === 'USDT') || !RANGES[range]) return json({ error: 'bad_request' }, 400, 60);
+      const key = new Request(`${url.origin}/api/history?sym=${sym}&range=${range}`, { method: 'GET' });
+      try { return await cached(ctx, key, RANGES[range].ttl, () => buildHistory(sym, range)); }
+      catch (e) { return json({ error: 'upstream_unavailable', reason: String(e && e.message ? e.message : e).slice(0, 120) }, 503, 30); }
+    }
+    if (p === '/api/exchange') {
+      const key = new Request(url.origin + '/api/exchange', { method: 'GET' });
+      try { return await cached(ctx, key, 120, buildExchange); }
+      catch (e) { return json({ error: 'upstream_unavailable' }, 503, 30); }
+    }
+    if (p !== '/api/premium') return json({ error: 'not_found' }, 404, 60);
     const cache = caches.default;
     const key = new Request(url.origin + '/api/premium', { method: 'GET' });
     const hit = await cache.match(key);

@@ -38,6 +38,7 @@ import { latest, kst } from '../lib/data';
         set(row, 'usdt', fmtUsd(c.binanceUsdt));
         set(row, 'ov', fx ? fmtKrw(overseasKrw(c.binanceUsdt, fx)) : '—');
         set(row, 'pfx', fmtPct(a), a);
+        if (a != null) (row as HTMLElement).dataset.pfx = String(a);
         set(row, 'pusdt', fmtPct(b), b);
         const bar = row.querySelector<HTMLElement>('[data-k="bar"]');
         if (bar && a != null) { bar.className = a >= 0 ? 'up' : 'down'; bar.style.width = Math.min(50, (Math.abs(a) / scale) * 50).toFixed(2) + '%'; }
@@ -46,6 +47,7 @@ import { latest, kst } from '../lib/data';
         const foot = board.querySelector('tfoot tr');
         if (foot) { const ma = mean(pf), mu = mean(pu); set(foot, 'avgfx', fmtPct(ma), ma); set(foot, 'avgusdt', fmtPct(mu), mu); }
       }
+      document.dispatchEvent(new CustomEvent('kp:live'));
       const t = new Date(d.asOf).toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul', hour12: false });
       if (status) { status.dataset.state = 'live'; status.textContent = `실시간 반영: ${t} KST 조회값(최대 30초 캐시). 기준환율은 ECB ${d.fx?.usdKrwDate ?? ''} 고시값입니다.`; }
       (window as any).kpTrack?.('tool_used', { tool: 'live_board' });

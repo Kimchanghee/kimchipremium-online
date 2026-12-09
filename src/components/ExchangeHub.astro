@@ -1,0 +1,132 @@
+---
+// 거래소 공지·유의종목·입출금 상태. Fetched from /api/exchange at view time (Upbit notice board, Upbit/Bithumb public
+// market APIs). Every block shows its source and fetch time; a block that failed to load renders nothing.
+// Titles are shown exactly as the exchange published them, with a link to the original notice.
+interface Props { mode: 'home' | 'full' | 'coin'; sym?: string; name?: string }
+const { mode, sym = '', name = '' } = Astro.props;
+---
+<div class={`xhub xhub--${mode}`} data-xhub data-mode={mode} data-sym={sym} data-name={name} hidden>
+  <section data-blk="notices" hidden>
+    {mode === 'home' && <h2>오늘 거래소 공지: 상장·입출금 중단</h2>}
+    {mode === 'full' && <h2>업비트 최근 공지(거래·입출금·디지털 자산)</h2>}
+    {mode === 'coin' && <h2>{name} 관련 업비트 공지</h2>}
+    <ul class="list xlist" data-list></ul>
+    <p class="xsrc" data-src></p>
+  </section>
+  {mode !== 'coin' && (
+    <section data-blk="warn" hidden>
+      {mode === 'full' ? <h2>지금 유의·주의 종목은?</h2> : <h3>지금 유의·주의 종목</h3>}
+      <div data-warn></div>
+      <p class="xsrc" data-src></p>
+    </section>
+  )}
+  {mode !== 'home' && (
+    <section data-blk="wallet" hidden>
+      {mode === 'full' ? <h2>빗썸 입출금 상태(시세판 코인)</h2> : <h2>{name} 입출금·유의 상태</h2>}
+      <div data-wallet></div>
+      <p class="xsrc" data-src></p>
+    </section>
+  )}
+  {mode === 'home' && <p class="xmore"><a href="/notices/">거래소 공지·유의종목 전체 보기 →</a></p>}
+</div>
+<script>
+  const UPBIT_CAUTION: Record<string, string> = {
+    PRICE_FLUCTUATIONS: '가격 급등락', TRADING_VOLUME_SOARING: '거래량 급등', DEPOSIT_AMOUNT_SOARING: '입금량 급등',
+    GLOBAL_PRICE_DIFFERENCES: '해외 가격과 차이', CONCENTRATION_OF_SMALL_ACCOUNTS: '소수 계정 거래 집중',
+  };
+  const BITHUMB_TYPE: Record<string, string> = {
+    PRICE_SUDDEN_FLUCTUATION: '가격 급등락', TRADING_VOLUME_SUDDEN_FLUCTUATION: '거래량 급등', DEPOSIT_AMOUNT_SUDDEN_FLUCTUATION: '입금량 급등',
+    PRICE_DIFFERENCE_HIGH: '가격 차이', SPECIFIC_ACCOUNT_HIGH_TRANSACTION: '특정 계정 거래 집중', EXCHANGE_TRADING_CONCENTRATION: '거래소 거래 집중',
+  };
+  const BITHUMB_STEP: Record<string, string> = { CAUTION: '주의', WARNING: '경고', DANGER: '위험' };
+  const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+  const kt = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : new Date(d.getTime() + 9 * 3600e3).toISOString().slice(5, 16).replace('T', ' ').replace('-', '/'); };
+  const src = (b: any) => `출처: <a href="${esc(b.url)}" rel="noopener">${esc(b.source)}</a> · ${kt(b.fetchedAt)} KST 조회`;
+  const todayKst = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+
+  function renderNotices(root: HTMLElement, b: any, mode: string, sym: string) {
+    const sec = root.querySelector<HTMLElement>('[data-blk="notices"]');
+    if (!sec || !b?.ok || !Array.isArray(b.data)) return false;
+    let list = b.data as any[];
+    if (mode === 'coin') list = list.filter((n) => new RegExp(`\\(${sym}\\)`).test(n.title));
+    if (mode === 'home') list = list.slice(0, 6);
+    if (!list.length) return false;
+    sec.querySelector('[data-list]')!.innerHTML = list.map((n) => {
+      const isToday = String(n.at).slice(0, 10) === todayKst;
+      return `<li><span class="xtag xtag--${n.category === '입출금' ? 'wallet' : n.category === '거래' ? 'trade' : 'asset'}">${esc(n.category)}</span> <a href="${esc(n.url)}" rel="noopener">${esc(n.title)}</a> <span class="muted xtime">${isToday ? '오늘 ' : ''}${kt(n.at)}</span></li>`;
+    }).join('');
+    sec.querySelector('[data-src]')!.innerHTML = src(b) + (mode === 'coin' ? ` · 최근 공지 ${b.data.length}건 중 ${esc(sym)} 언급분` : '');
+    sec.hidden = false;
+    return true;
+  }
+  function renderWarn(root: HTMLElement, up: any, bt: any, mode: string) {
+    const sec = root.querySelector<HTMLElement>('[data-blk="warn"]');
+    if (!sec) return false;
+    const parts: string[] = [], srcs: string[] = [];
+    if (up?.ok && Array.isArray(up.data)) {
+      const w = up.data.filter((m: any) => m.warning), c = up.data.filter((m: any) => !m.warning && m.cautions.length);
+      const item = (m: any) => `${esc(m.name)}<span class="sym">${esc(m.market.slice(4))}</span>${m.cautions.length ? ` <small class="muted">(${m.cautions.map((k: string) => esc(UPBIT_CAUTION[k] || k)).join('·')})</small>` : ''}`;
+      if (mode === 'home') parts.push(`<p><strong>업비트</strong> 유의종목 ${w.length}개 · 주의 ${c.length}개${w.length ? `: ${w.slice(0, 8).map((m: any) => esc(m.name)).join(', ')}${w.length > 8 ? ' 등' : ''}` : ''}</p>`);
+      else {
+        parts.push(`<h3>업비트 원화 마켓: 유의종목 ${w.length}개</h3>${w.length ? `<ul class="chips">${w.map((m: any) => `<li>${item(m)}</li>`).join('')}</ul>` : '<p>지정된 유의종목이 없습니다.</p>'}`);
+        parts.push(`<h3>업비트 원화 마켓: 주의 표시 ${c.length}개</h3>${c.length ? `<ul class="chips">${c.map((m: any) => `<li>${item(m)}</li>`).join('')}</ul>` : '<p>주의 표시가 붙은 마켓이 없습니다.</p>'}`);
+      }
+      srcs.push(src(up));
+    }
+    if (bt?.ok && Array.isArray(bt.data?.list)) {
+      const l = bt.data.list as any[];
+      const w = l.filter((m) => m.warning), a = l.filter((m) => m.alerts.length);
+      const al = (m: any) => m.alerts.map((x: any) => `${esc(BITHUMB_TYPE[x.type] || x.type)} ${esc(BITHUMB_STEP[x.step] || x.step)}`).join('·');
+      if (mode === 'home') parts.push(`<p><strong>빗썸</strong> 유의종목 ${w.length}개 · 경보 ${a.length}개${w.length ? `: ${w.slice(0, 8).map((m: any) => esc(m.name)).join(', ')}${w.length > 8 ? ' 등' : ''}` : ''}</p>`);
+      else {
+        parts.push(`<h3>빗썸 원화 마켓: 유의종목 ${w.length}개</h3>${w.length ? `<ul class="chips">${w.map((m: any) => `<li>${esc(m.name)}<span class="sym">${esc(m.market.slice(4))}</span></li>`).join('')}</ul>` : '<p>지정된 유의종목이 없습니다.</p>'}`);
+        if (bt.data.alertsOk) parts.push(`<h3>빗썸 원화 마켓: 시장 경보 ${a.length}개</h3>${a.length ? `<ul class="chips">${a.map((m: any) => `<li>${esc(m.name)}<span class="sym">${esc(m.market.slice(4))}</span> <small class="muted">(${al(m)})</small></li>`).join('')}</ul>` : '<p>시장 경보가 붙은 마켓이 없습니다.</p>'}`);
+      }
+      srcs.push(src(bt));
+    }
+    if (!parts.length) return false;
+    sec.querySelector('[data-warn]')!.innerHTML = parts.join('');
+    sec.querySelector('[data-src]')!.innerHTML = srcs.join('<br />');
+    sec.hidden = false;
+    return true;
+  }
+  function renderWallet(root: HTMLElement, wal: any, up: any, bt: any, mode: string, sym: string, name: string) {
+    const sec = root.querySelector<HTMLElement>('[data-blk="wallet"]');
+    if (!sec || !wal?.ok) return false;
+    const st = (v: boolean) => (v ? '<span class="ok">가능</span>' : '<strong class="up">중단</strong>');
+    let html = '';
+    if (mode === 'full') {
+      const rows = Object.entries(wal.data as Record<string, any>);
+      const stopped = rows.filter(([, v]) => !v.deposit || !v.withdrawal);
+      html = `<p>${rows.length}개 코인 중 입금 또는 출금이 막힌 코인: ${stopped.length ? stopped.map(([k]) => `<strong>${esc(k)}</strong>`).join(', ') : '없음'}.</p>`
+        + `<table class="board xwal"><thead><tr><th scope="col" style="text-align:left">코인</th><th scope="col">입금</th><th scope="col">출금</th></tr></thead><tbody>`
+        + rows.map(([k, v]) => `<tr><th scope="row">${k === 'USDT' ? esc(k) : `<a href="/coins/${esc(k.toLowerCase())}/">${esc(k)}</a>`}</th><td>${st(v.deposit)}</td><td>${st(v.withdrawal)}</td></tr>`).join('')
+        + `</tbody></table>`;
+    } else {
+      const v = wal.data[sym];
+      if (!v) return false;
+      const lines = [`<li>빗썸 ${esc(name)} 입금 ${st(v.deposit)} · 출금 ${st(v.withdrawal)}</li>`];
+      const um = up?.ok ? up.data.find((m: any) => m.market === 'KRW-' + sym) : null;
+      if (up?.ok) lines.push(`<li>업비트 원화 마켓: ${um ? `${um.warning ? '<strong class="up">유의종목 지정</strong>' : ''}${um.cautions.length ? ` 주의 표시(${um.cautions.map((k: string) => esc(UPBIT_CAUTION[k] || k)).join('·')})` : ''}` : '유의·주의 표시 없음'}</li>`);
+      const bm = bt?.ok ? bt.data.list.find((m: any) => m.market === 'KRW-' + sym) : null;
+      if (bt?.ok) lines.push(`<li>빗썸 원화 마켓: ${bm ? `${bm.warning ? '<strong class="up">유의종목 지정</strong> ' : ''}${bm.alerts.map((x: any) => esc(BITHUMB_TYPE[x.type] || x.type) + ' ' + esc(BITHUMB_STEP[x.step] || x.step)).join('·')}` : '유의·경보 표시 없음'}</li>`);
+      html = `<ul class="xstate">${lines.join('')}</ul><p class="muted">업비트 입출금 상태는 공개(키 없는) API로 제공되지 않아, 업비트 입출금 중단 여부는 공지로 확인하세요. 입출금이 막히면 김프가 평소보다 크게 벌어질 수 있습니다.</p>`;
+    }
+    sec.querySelector('[data-wallet]')!.innerHTML = html;
+    sec.querySelector('[data-src]')!.innerHTML = [wal, ...(mode === 'coin' ? [up, bt].filter((b) => b?.ok) : [])].map(src).join('<br />');
+    sec.hidden = false;
+    return true;
+  }
+  for (const root of document.querySelectorAll<HTMLElement>('[data-xhub]')) {
+    const { mode = 'home', sym = '', name = '' } = root.dataset;
+    fetch('/api/exchange', { headers: { accept: 'application/json' } })
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then((d) => {
+        const a = renderNotices(root, d.upbitNotices, mode, sym);
+        const b = mode !== 'coin' && renderWarn(root, d.upbitWarnings, d.bithumbWarnings, mode);
+        const c = mode !== 'home' && renderWallet(root, d.bithumbWallet, d.upbitWarnings, d.bithumbWarnings, mode, sym, name);
+        if (a || b || c) root.hidden = false;
+      })
+      .catch(() => { /* render nothing */ });
+  }
+</script>

@@ -227,3 +227,57 @@ figure.nw-chart { margin: 1.6rem 0; }
 figure.nw-chart img { display: block; width: 100%; height: auto; border-radius: 2px; }
 figure.nw-chart figcaption { margin-top: .45rem; font: 500 .8rem/1.5 var(--sans, system-ui, sans-serif); color: var(--ink-3, #5d6069); }
 @media (max-width: 640px) { figure.nw-chart { margin: 1.1rem 0; } }
+
+/* ===== coin hub (2026-12-09): favorites, sort, period chart, exchange notices, today box ===== */
+.seg { display: inline-flex; flex-wrap: wrap; border: 2px solid var(--rule); background: #fff; }
+.seg button, .favonly, .favbtn { min-height: 40px; padding: 0 12px; font: 700 14px var(--sans); background: #fff; color: var(--ink); border: 0; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--hair); }
+.seg button[aria-pressed="true"] { background: var(--band); color: var(--band-ink); }
+.favonly, .favbtn { border: 2px solid var(--rule); }
+.favonly[aria-pressed="true"], .favbtn[aria-pressed="true"] { background: var(--brass); color: #fff; border-color: var(--brass); }
+.favonly:disabled { opacity: .45; cursor: default; }
+.boardbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 16px 0 0; }
+.boardbar__lbl { font-size: 13px; color: var(--muted); font-weight: 700; }
+.boardbar__hint { font-size: 13px; color: var(--muted); flex: 1 1 220px; }
+.board .fav { background: none; border: 0; padding: 0 6px 0 0; min-width: 28px; min-height: 28px; font-size: 18px; line-height: 1; color: var(--brass); cursor: pointer; vertical-align: middle; }
+.board tr.is-fav { background: #fbf6e9; }
+.board tr.fav-last td, .board tr.fav-last th { border-bottom: 2px solid var(--brass); }
+.pchart figure { margin: 10px 0 0; }
+.pchart__cap { font-size: 13.5px; color: var(--muted); margin-top: 6px; }
+.pchart__legend { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13.5px; color: var(--muted); }
+.pchart__legend i { display: inline-block; width: 18px; height: 0; border-top: 3px solid var(--up); vertical-align: middle; margin-right: 6px; }
+.pchart__legend i.lg-usdt { border-top: 2px dashed #6b7177; }
+.xlist li { display: block; }
+.xtag { display: inline-block; font: 700 12px/1.6 var(--sans); padding: 0 6px; border: 1px solid var(--rule); margin-right: 4px; }
+.xtag--wallet { border-color: var(--up); color: var(--up); }
+.xtag--trade { border-color: var(--down); color: var(--down); }
+.xtime { font-size: 13px; white-space: nowrap; }
+.xsrc { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+.xmore { margin: 10px 0 0; font-weight: 700; }
+.chips { list-style: none; padding: 0; margin: 6px 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.chips li { border: 1px solid var(--hair); background: #fff; padding: 2px 8px; font-size: 14.5px; }
+.chips .sym { font: 600 12px var(--num); color: var(--muted); margin-left: 4px; }
+.xstate { padding-left: 1.2em; }
+.ok { color: var(--band); font-weight: 700; }
+.board.xwal { max-width: 420px; }
+.today { border: 2px solid var(--rule); background: #fff; padding: 4px 16px 12px; margin: 18px 0 6px; }
+.today h2 { border: 0; margin: 8px 0 2px; padding: 0; font-size: 20px; }
+.today__meta { font-size: 13px; color: var(--muted); margin: 0 0 6px; }
+.today__list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 18px; }
+.today__list li { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; padding: 7px 0; border-top: 1px solid var(--hair); min-width: 0; }
+.today__lbl { font-weight: 700; font-size: 14.5px; grid-column: 1 / -1; }
+.today__val { font: 500 14.5px var(--num); }
+.today__d { font: 700 14.5px var(--num); text-align: right; }
+.coinfav { margin: 0 0 12px; }
+@media (max-width: 860px) { .today__list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .today__list { grid-template-columns: 1fr; } .boardbar__hint { flex-basis: 100%; } }
+@media (max-width: 720px) {
+  .board .fav { min-width: 20px; padding: 0 2px 0 0; font-size: 15px; }
+  .board th[scope="row"] { font-size: 14.5px; letter-spacing: -0.3px; }
+  .board th[scope="row"] .sym { margin-left: 22px; }
+}
+@media (max-width: 380px) {
+  .board th, .board td { padding: 8px 3px; }
+  .board td { font-size: 13px; }
+  .board thead th { font-size: 12px; }
+}
