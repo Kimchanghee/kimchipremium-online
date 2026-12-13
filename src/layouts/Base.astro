@@ -64,7 +64,6 @@ const current = Astro.url.pathname;
   {modified && <meta property="article:modified_time" content={modified} />}
   {site.gscVerification && <meta name="google-site-verification" content={site.gscVerification} />}
   {site.naverVerification && <meta name="naver-site-verification" content={site.naverVerification} />}
-  <meta name="google-adsense-account" content={site.adsenseClient} />
   <script is:inline define:vars={{ regions: consentRegions, ga4: site.ga4Id }}>
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
@@ -75,7 +74,6 @@ const current = Astro.url.pathname;
     window.kpTrack = function(name, params){ if (ga4) gtag('event', name, params || {}); };
   </script>
   {site.ga4Id && <script is:inline async src={`https://www.googletagmanager.com/gtag/js?id=${site.ga4Id}`}></script>}
-  <script is:inline async src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${site.adsenseClient}`} crossorigin="anonymous"></script>
   {allLd.map((obj) => <script type="application/ld+json" set:html={JSON.stringify(obj)} />)}
 </head>
 <body>
@@ -120,7 +118,7 @@ const current = Astro.url.pathname;
         <li><a href="/en/" hreflang="en">English</a></li>
         <li><a href="/rss.xml">RSS</a></li>
       </ul>
-      <p class="foot__small">투자·차익거래 권유가 아닙니다. 거래소 추천·제휴 링크가 없습니다. 데이터: 업비트 Open API, 바이낸스 공개 시세, Frankfurter(ECB 기준환율). 광고: Google AdSense.</p>
+      <p class="foot__small">투자·차익거래 권유가 아닙니다. 거래소 추천·제휴 링크가 없습니다. 데이터: 업비트 Open API, 바이낸스 공개 시세, Frankfurter(ECB 기준환율).</p>
     </div>
   </footer>
 </body>
