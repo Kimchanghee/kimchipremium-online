@@ -29,11 +29,11 @@ const json = (body, status, maxAge) =>
   });
 
 async function getJson(url, ttl = TTL, ms = 4000) {
-  const r = await fetch(url, {
-    headers: { accept: 'application/json', 'user-agent': UA },
-    cf: { cacheTtl: ttl, cacheEverything: true },
-    signal: AbortSignal.timeout(ms),
-  });
+  const headers = { accept: 'application/json', 'user-agent': UA };
+  let r = await fetch(url, { headers, cf: { cacheTtl: ttl, cacheEverything: true }, signal: AbortSignal.timeout(ms) });
+  // cacheEverything also stores error replies for the whole ttl (a single Gate.io 429 blanked a coin chart for minutes),
+  // so ask the origin once more without the cache before giving up.
+  if (r.status === 429 || r.status >= 500) r = await fetch(url, { headers, signal: AbortSignal.timeout(ms) });
   if (!r.ok) throw new Error(`${new URL(url).host} ${r.status}`);
   return r.json();
 }
