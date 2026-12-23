@@ -12,13 +12,11 @@ export const site = {
     '김프 전광판(kimchipremium.online)은 업비트 원화 시세와 바이낸스 USDT 시세를 공개 API로 받아 코인별 김치프리미엄을 ECB 기준 환율과 업비트 USDT 가격 두 기준으로 계산해 기록하는 독립 정보 사이트입니다. 투자·차익거래 권유를 하지 않으며, 거래소 링크는 하단에 표시된 BYDFi 제휴 링크 하나뿐입니다.',
   lang: 'ko',
   locale: 'ko_KR',
-  ga4Id: (env.PUBLIC_GA4_ID as string | undefined) ?? '',
+  // Public GA4 measurement ID. The default keeps analytics on when a build runs without PUBLIC_GA4_ID (lost on live 2026-12).
+  ga4Id: (env.PUBLIC_GA4_ID as string | undefined) || 'G-9WERPBKYM8',
   gscVerification: (env.PUBLIC_GSC_VERIFICATION as string | undefined) ?? '',
   // Public Search Advisor ownership token (rendered in HTML by design); kept in source so data-only rebuilds keep it.
   naverVerification: (env.PUBLIC_NAVER_VERIFICATION as string | undefined) || '16d5c9bb4020cffa5966f1f7e0a5f57e3c95a81d',
-  adsenseClient: 'ca-pub-4490818204529253',
-  // Enable only after publisher account and required certified CMP are verified.
-  adsEnabled: (import.meta.env.PUBLIC_ADS_ENABLED ?? 'true') !== 'false',
   contactEmail: 'contact@kimchipremium.online',
   indexNowKey: '5e1c9a7d3b2f48e6a0d4c8b17f2e9a63',
   // 2026-12-23: disclosed exchange partner link (BYDFi referral code bydfi-41Vu9). Shown only with the footer disclosure.
